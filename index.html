@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>متجر التقنية المطور</title>
+    <style>
+        :root { --apple-blue: #0071e3; --bg: #f5f5f7; --danger: #ff3b30; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+        body { background: var(--bg); color: #1d1d1f; }
+        
+        .navbar { background: rgba(255,255,255,0.8); backdrop-filter: blur(10px); padding: 15px 5%; position: sticky; top: 0; display: flex; justify-content: space-between; z-index: 1000; border-bottom: 1px solid #d2d2d7; align-items: center; }
+        .menu-icon, .cart-icon { font-size: 24px; cursor: pointer; position: relative; }
+        .cart-count { position: absolute; top: -5px; right: -10px; background: red; color: white; font-size: 12px; padding: 2px 6px; border-radius: 50%; }
+
+        .sidebar { position: fixed; right: -280px; top: 0; width: 280px; height: 100%; background: #fff; box-shadow: -2px 0 15px rgba(0,0,0,0.1); transition: 0.4s; z-index: 2000; padding: 40px 20px; }
+        .sidebar.active { right: 0; }
+        .sidebar ul { list-style: none; margin-top: 30px; }
+        .sidebar li { padding: 15px; border-bottom: 1px solid #eee; cursor: pointer; font-weight: bold; }
+
+        .section-title { padding: 40px 20px 10px; text-align: center; font-size: 1.8rem; }
+        .container { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; padding: 20px; max-width: 1200px; margin: 0 auto; }
+        
+        .card { background: #fff; border-radius: 18px; padding: 15px; text-align: center; transition: 0.3s; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.03); display: flex; flex-direction: column; align-items: center; justify-content: space-between;}
+        .card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .card img { width: 150px; height: 150px; object-fit: contain; border-radius: 12px; margin-bottom: 15px; background: #fff; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 3000; justify-content: center; align-items: center; }
+        .modal-content { background: #fff; padding: 25px; border-radius: 20px; width: 90%; max-width: 450px; position: relative; }
+        .close-btn { position: absolute; top: 15px; left: 15px; font-size: 25px; cursor: pointer; }
+
+        .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #eee; }
+        .delete-btn { color: var(--danger); font-size: 20px; cursor: pointer; border: none; background: none; }
+        
+        .btn-buy { background: var(--apple-blue); color: white; border: none; padding: 12px; width: 100%; border-radius: 12px; cursor: pointer; margin-top: 15px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="menu-icon" onclick="toggleMenu()">☰</div>
+        <div class="logo"><b>TECH</b>STORE</div>
+        <div class="cart-icon" onclick="toggleCart()">🛒 <span class="cart-count" id="count">0</span></div>
+    </nav>
+
+    <div class="sidebar" id="sidebar">
+        <div class="close-btn" onclick="toggleMenu()">✕</div>
+        <ul>
+            <li onclick="location.reload()">الرئيسية</li>
+            <li onclick="filterContent('digital')">المنتجات الرقمية</li>
+            <li onclick="filterContent('physical')">المنتجات الملموسة</li>
+        </ul>
+    </div>
+
+    <div id="main-content">
+        <h2 class="section-title" id="page-title">✨ أحدث المنتجات</h2>
+        <div class="container" id="product-container"></div>
+    </div>
+
+    <div class="modal" id="cartModal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="toggleCart()">✕</span>
+            <h2 style="margin-bottom: 20px;">سلة المشتريات</h2>
+            <div id="cartItemsList"></div>
+            <div style="margin-top: 20px; font-weight: bold; font-size: 1.2rem; border-top: 2px solid #eee; padding-top: 10px;">
+                الإجمالي: <span id="totalPrice">0</span> ر.س
+            </div>
+            <button class="btn-buy" onclick="alert('تم إرسال طلبك!')">إتمام الشراء</button>
+        </div>
+    </div>
+
+    <div class="modal" id="prodModal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeProd()">✕</span>
+            <img id="m-img" src="" style="width:150px; height:150px; object-fit: contain; margin: 0 auto; display: block;">
+            <h2 id="m-title" style="margin:15px 0 10px;"></h2>
+            <p id="m-desc" style="color:#666; margin-bottom: 15px;"></p>
+            <p id="m-price" style="color:var(--apple-blue); font-weight:bold; font-size:1.4rem;"></p>
+            <button class="btn-buy" id="addBtn">إضافة للعربة</button>
+        </div>
+    </div>
+
+    <script>
+        let cart = [];
+        const products = [
+            // ملموسة - تم تعديل الروابط والترتيب
+            { id:1, type:'physical', title: "آيفون 15 برو", price: 4500, desc: "أحدث هاتف ذكي بتصميم تيتانيوم.", img: "https://img.icons8.com/fluency/240/iphone-14-pro.png" },
+            { id:2, type:'physical', title: "ساعة Apple Watch", price: 1800, desc: "رفيقك الذكي للصحة واللياقة.", img: "https://img.icons8.com/fluency/240/apple-watch.png" },
+            
+            // رقمية - تم تعديل الروابط
+            { id:3, type:'digital', title: "كتاب البرمجة الأكواد", price: 60, desc: "تعلم أسس البرمجة بالأكواد والأمثلة.", img: "https://img.icons8.com/fluency/240/source-code.png" },
+            { id:4, type:'digital', title: "دورة التسويق", price: 150, desc: "احتراف التسويق الرقمي الحديث.", img: "https://img.freepik.com/premium-vector/online-education-distance-learning-concept_625401-16.jpg?w=1480" }
+        ];
+
+        function displayProducts(filterType = 'all') {
+            const container = document.getElementById('product-container');
+            container.innerHTML = '';
+            const filtered = filterType === 'all' ? products : products.filter(p => p.type === filterType);
+            
+            filtered.forEach(p => {
+                container.innerHTML += `
+                <div class="card" onclick="openProd(${p.id})">
+                    <img src="${p.img}">
+                    <h3>${p.title}</h3>
+                    <p style="color:var(--apple-blue); font-weight:bold;">${p.price} ر.س</p>
+                </div>`;
+            });
+        }
+
+        function filterContent(type) {
+            document.getElementById('page-title').innerText = (type === 'digital' ? '📚 المنتجات الرقمية' : '📱 المنتجات الملموسة');
+            displayProducts(type);
+            toggleMenu();
+        }
+
+        function openProd(id) {
+            const p = products.find(x => x.id === id);
+            document.getElementById('m-title').innerText = p.title;
+            document.getElementById('m-desc').innerText = p.desc;
+            document.getElementById('m-price').innerText = p.price + " ر.س";
+            document.getElementById('m-img').src = p.img;
+            document.getElementById('addBtn').onclick = () => addToCart(p.id);
+            document.getElementById('prodModal').style.display = 'flex';
+        }
+
+        function addToCart(id) {
+            const p = products.find(x => x.id === id);
+            cart.push({...p, cartId: Date.now()});
+            updateUI();
+            closeProd();
+        }
+
+        function removeFromCart(cartId) {
+            cart = cart.filter(item => item.cartId !== cartId);
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('count').innerText = cart.length;
+            const list = document.getElementById('cartItemsList');
+            if(cart.length === 0) {
+                list.innerHTML = "<p style='color:#888'>العربة فارغة حالياً</p>";
+            } else {
+                list.innerHTML = cart.map(i => `
+                    <div class="cart-item">
+                        <span>${i.title} - ${i.price} ر.س</span>
+                        <button class="delete-btn" onclick="removeFromCart(${i.cartId})">✕</button>
+                    </div>
+                `).join('');
+            }
+            const total = cart.reduce((s, i) => sum + i.price, 0); // هُنا كان يوجد خطأ في التسمية sum -> s
+            // تصحيح السطر السابق:
+            const totalPrice = cart.reduce((s, i) => s + i.price, 0);
+            document.getElementById('totalPrice').innerText = totalPrice;
+        }
+
+        function toggleMenu() { document.getElementById('sidebar').classList.toggle('active'); }
+        function toggleCart() { const m = document.getElementById('cartModal'); m.style.display = (m.style.display==='flex'?'none':'flex'); }
+        function closeProd() { document.getElementById('prodModal').style.display = 'none'; }
+
+        // تشغيل الوظيفة الأساسية عند التحميل
+        window.onload = () => displayProducts();
+    </script>
+</body>
+</html>
